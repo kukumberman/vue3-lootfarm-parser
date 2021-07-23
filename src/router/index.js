@@ -1,12 +1,18 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import Home from '../views/Home.vue'
 import Parser from "@/views/Parser.vue"
+import Artificers from "@/views/Artificers.vue"
 
 const routes = [
   {
     path: '/',
     name: 'Parser',
     component: Parser
+  },
+  {
+    path: '/artificers',
+    name: 'Artificers',
+    component: Artificers
   },
   {
     path: '/about',

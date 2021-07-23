@@ -23,19 +23,20 @@
       <input type="number" class="form-control" v-model="minProfit" step="0.1">
     </div>
 
-    <nav v-if="canCompareItems">
-      <Pagination v-model="pageNumber" :pageCount="pageCount"/>
-    </nav>
-
-    <ItemList v-if="canCompareItems" :displayItems="displayItems"/>
-    <p v-else>Choose values</p>
+    <template v-if="canCompareItems && pageCount > 0">
+      <nav>
+        <Pagination v-model="pageNumber" :pageCount="pageCount"/>
+      </nav>
+      <ItemList :displayItems="displayItems"/>
+    </template>
+    <p v-else class="text-center">No data with given parameters</p>
 
   </div>
 
 </template>
 
 <script>
-import items from "@/fullpriceDOTA.json"
+import items from "@/config/fullpriceDOTA.json"
 import Select from "@/components/Select.vue"
 import Pagination from "@/components/Pagination.vue"
 import ItemList from "@/components/ItemList.vue"
@@ -58,14 +59,23 @@ export default {
     }
   },
   created() {
-    this.fetchItems();
-    // this.remapItems(items);
+    //this.fetchItems(); // ! in production
+    this.remapItems(items);
   },
   methods: {
     fetchItems() {
-      fetch("https://cors-anywhere.herokuapp.com/https://loot.farm/fullpriceDOTA.json")
+      const itemsUrl = "https://loot.farm/fullpriceDOTA.json";
+      const url = `https://node-deploy-alex.herokuapp.com/cors?url=${itemsUrl}`;
+      
+      fetch(url)
       .then(response => response.json())
-      .then(data => this.remapItems(data));
+      .then(data => {
+        if (data.ok) this.remapItems(data.data);
+        else alert("fetch response not ok!");
+      })
+      .catch(error => {
+        console.log(error);
+      });
     },
     remapItems(items) {
       this.items = items.map(item => {
