@@ -1,9 +1,12 @@
 <template>
-  <select @change="$emit('update:modelValue', $event.target.value)">
+  <select
+    @change="$emit('update:modelValue', $event.target.value)"
+    class="custom-select"
+  >
     <option
       v-for="(type, i) in types"
       :key="i"
-      :value="type.value"
+      :value="type.name"
     >{{type.name}}</option>
   </select>
 </template>

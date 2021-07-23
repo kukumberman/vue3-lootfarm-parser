@@ -1,105 +1,153 @@
 <template>
-  <h1>Parser</h1>
-  
-  <span>From:{{ compareFrom}}, To:{{compareTo}}</span>
-  
-  <div>
-    <Select v-model="compareFrom" :types="types"/>
-    <Select v-model="compareTo" :types="types"/>
+  <div class="container user-select-none">
+
+    <h1>Parser</h1>
+    
+    <!-- <span>From:{{ compareFrom}}, To:{{compareTo}}</span> -->
+    
+    <div class="form-row">
+      <div class="col">
+        <Select v-model="compareFrom" :types="types"/>
+      </div>
+      <div class="col">
+        <Select v-model="compareTo" :types="types"/>
+      </div>
+    </div>
+
+    <div class="input-group">
+      <div class="input-group-prepend">
+        <div class="input-group-text">
+          <input type="checkbox" v-model="useMinProfit">
+        </div>
+      </div>
+      <input type="number" class="form-control" v-model="minProfit" step="0.1">
+    </div>
+
+    <nav v-if="canCompareItems">
+      <Pagination v-model="pageNumber" :pageCount="pageCount"/>
+    </nav>
+
+    <ItemList v-if="canCompareItems" :displayItems="displayItems"/>
+    <p v-else>Choose values</p>
+
   </div>
-  
-  <!-- <div>
-    <span>{{getFilteredItems.length}}</span>
-    <Select v-model="filteredType" :types="types"/> 
-  </div> -->
-
-  <ul v-if="canCompareItems">
-    <li v-for="({from, to, profit}, i) in getComparedItems" :key="i">
-      <p>
-        <span>{{from.defaultName}}</span>&nbsp;
-        <span :class="getClass(from.type)">{{from.type}}</span>&nbsp;
-        <span :class="getClass(to.type)">{{to.type}}</span>&nbsp;
-        <span>{{profit}}</span>
-      </p>
-
-      <!-- <span>{{from.defaultName}}: {{from.type}} - {{to.type}} - {{profit}}</span> -->
-    </li>
-  </ul>
-  <p v-else>Choose values</p>
 
 </template>
 
 <script>
 import items from "@/fullpriceDOTA.json"
 import Select from "@/components/Select.vue"
+import Pagination from "@/components/Pagination.vue"
+import ItemList from "@/components/ItemList.vue"
 
 export default {
   components: {
-    Select
+    Select, Pagination, ItemList
   },
   data() {
     return {
-      compareFrom: String(undefined),
-      compareTo: String(undefined),
-      filteredType: "",
+      compareFrom: "Standard",
+      compareTo: "Standard",
+      useMinProfit: false,
+      minProfit: 0.1,
+      pageNumber: 0,
       items: [],
-      remappedItems: []
+      remappedItems: [],
+      comparedItems: [],
+      displayItems: []
     }
   },
   created() {
-    this.items = items.map(item => {
-      const candidate = this.types.find(t => item.name.startsWith(t.value));
-      const type = candidate?.value ?? String(undefined);
-      const defaultName =  candidate ? item.name.replace(type + " ", "") : item.name;
-      // const firstPart = item.name.split(" ")[0];
-      // const includes = this.types.map(t => t.value).includes(firstPart);
-      // const defaultName =  includes ? "" : "";
-      return { 
-        data: {
-          ...item, price: item.price / 100
-        }, 
-        type,
-        defaultName
-      }
-    });
-
-    console.log("before remap", this.items.length);
-    console.time("remap");
-    this.remappedItems = this.items.reduce((acc, item) => {
-      if (!acc[item.defaultName]) {
-        acc[item.defaultName] = []
-      }
-      acc[item.defaultName].push(item);
-      return acc;
-    }, {});
-    console.timeEnd("remap");
-    console.log("after remap", Object.keys(this.remappedItems).length);
-
-    // ! можно откинуть все ключи у которых кол-во елементов в массиве меньше 4
-    console.time("remove");
-    Object.keys(this.remappedItems).filter(key => {
-      return this.remappedItems[key].length < 4;
-    }).forEach(key => {
-      delete this.remappedItems[key];
-    });
-    console.timeEnd("remove");
-    console.log("filtered by length", Object.keys(this.remappedItems).length);
+    this.fetchItems();
+    // this.remapItems(items);
   },
   methods: {
+    fetchItems() {
+      fetch("https://cors-anywhere.herokuapp.com/https://loot.farm/fullpriceDOTA.json")
+      .then(response => response.json())
+      .then(data => this.remapItems(data));
+    },
+    remapItems(items) {
+      this.items = items.map(item => {
+        const candidate = this.types.find(t => item.name.startsWith(t.value));
+        const type = candidate?.value ?? "Standard";
+        const defaultName =  candidate ? item.name.replace(type + " ", "") : item.name;
+        // const firstPart = item.name.split(" ")[0];
+        // const includes = this.types.map(t => t.value).includes(firstPart);
+        // const defaultName =  includes ? "" : "";
+        return { 
+          data: { ...item, price: item.price / 100 }, type, defaultName
+        }
+      });
+
+      console.log("before remap", this.items.length);
+      console.time("remap");
+      this.remappedItems = this.items.reduce((acc, item) => {
+        if (!acc[item.defaultName]) {
+          acc[item.defaultName] = []
+        }
+        acc[item.defaultName].push(item);
+        return acc;
+      }, {});
+      console.timeEnd("remap");
+      console.log("after remap", Object.keys(this.remappedItems).length);
+
+      // ! можно откинуть все ключи у которых кол-во елементов в массиве меньше 4
+      console.time("remove");
+      Object.keys(this.remappedItems).filter(key => {
+        return this.remappedItems[key].length < 2;
+      }).forEach(key => {
+        delete this.remappedItems[key];
+      });
+      console.timeEnd("remove");
+      console.log("filtered by length", Object.keys(this.remappedItems).length);
+    },
     getItemsByType(type) {
       return this.items.filter(item => item.type === type);
     },
-    getClass(type) {
-      return {
-        "text-danger bg-dark p-1": type === "Corrupted",
-        "text-success bg-dark p-1": type === "Autographed",
-        "text-warning bg-dark p-1": type === "Inscribed"
-      }
+    recalculateItems() {
+      this.comparedItems = this.getComparedItems;
+    },
+    updatePage() {
+      const a = this.pageNumber * this.displayCount;
+      const b = Math.min(a + this.displayCount, this.comparedItems.length);
+      this.displayItems = this.comparedItems.slice(a, b);
+    }
+  },
+  watch: {
+    compareFrom() {
+      this.recalculateItems();
+      this.pageNumber = 0;
+      this.updatePage();
+    },
+    compareTo() {
+      this.recalculateItems();
+      this.pageNumber = 0;
+      this.updatePage();
+    },
+    useMinProfit() {
+      this.recalculateItems();
+      this.pageNumber = 0;
+      this.updatePage();
+    },
+    minProfit() {
+      this.recalculateItems();
+      this.pageNumber = 0;
+      this.updatePage();
+    },
+    pageNumber() {
+      this.updatePage();
     }
   },
   computed: {
-    getPercentage() {
-      return 0.97
+    displayCount() {
+      return 5;
+    },
+    pageCount() {
+      return Math.ceil(this.comparedItems.length / this.displayCount);
+    },
+    percentage() {
+      return 0.97;
     },
     canCompareItems() {
       if (!this.compareFrom || !this.compareTo) {
@@ -110,30 +158,6 @@ export default {
       }
       return true;
     },
-    getComparedItems() {
-      console.time("foo");
-
-      const array = Object.values(this.remappedItems).reduce((acc, items) => {
-        const a = items.find(item => item.type === this.compareFrom);
-        const b = items.find(item => item.type === this.compareTo);
-        if (a && b) {
-          const profit = b.data.price * this.getPercentage - a.data.price;
-          acc.push({
-            from: a,
-            to: b,
-            profit: profit
-          });
-        }
-        return acc;
-      }, []).sort((a, b) => b.profit - a.profit);
-
-      console.timeEnd("foo");
-      
-      return array;
-    },
-    getFilteredItems() {
-      return this.getItemsByType(this.filteredType)
-    },
     types() {
       return [
         { name: "Standard", value: String(undefined) },
@@ -141,6 +165,25 @@ export default {
         { name: "Autographed", value: "Autographed" },
         { name: "Corrupted", value: "Corrupted" }
       ]
+    },
+    getComparedItems() {
+      // console.time("foo");
+
+      const array = Object.values(this.remappedItems)
+      .reduce((acc, items) => {
+        const from = items.find(item => item.type === this.compareFrom);
+        const to = items.find(item => item.type === this.compareTo);
+        if (from && to) {
+          const profit = to.data.price * this.percentage - from.data.price;
+          acc.push({ from, to, profit });
+        }
+        return acc;
+      }, [])
+      .filter(pair => this.useMinProfit ? pair.profit >= this.minProfit : true)
+      .sort((a, b) => b.profit - a.profit);
+
+      // console.timeEnd("foo");
+      return array;
     },
   }
 }
